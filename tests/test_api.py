@@ -1,98 +1,122 @@
 import pytest
-from fastapi.testclient import TestClient
+from rest_framework.test import APIClient
 
-from backend.database import init_db
-from main import app
+from apps.accounts.models import User
+from apps.core.management.commands.seed_edilgass import seed_database
 
 
 @pytest.fixture()
-def client(tmp_path, monkeypatch):
-    db_file = tmp_path / "test_edilgass.db"
-    monkeypatch.setenv("EDILGASS_DB_PATH", str(db_file))
-    init_db()
-    with TestClient(app) as test_client:
-        yield test_client
+def api_client(db):
+    seed_database()
+    return APIClient()
 
 
 def _auth_header(token: str) -> dict:
-    return {"Authorization": f"Bearer {token}"}
+    return {"HTTP_AUTHORIZATION": f"Bearer {token}"}
 
 
-def _login(client: TestClient, email: str, password: str) -> dict:
-    res = client.post("/api/auth/login", json={"email": email, "password": password})
-    assert res.status_code == 200, res.text
-    return res.json()
+def _login(client: APIClient, email: str, password: str) -> dict:
+    res = client.post("/api/auth/login", {"email": email, "password": password}, format="json")
+    assert res.status_code == 200, res.data
+    return res.data
 
 
-def test_health_and_frontend(client):
-    health = client.get("/api/health")
+@pytest.mark.django_db
+def test_health_frontend_and_admin(api_client):
+    health = api_client.get("/api/health")
     assert health.status_code == 200
-    assert health.json()["status"] == "ok"
+    assert health.data["status"] == "ok"
+    assert health.data["framework"] == "Django"
 
-    home = client.get("/")
+    home = api_client.get("/")
     assert home.status_code == 200
-    assert "EDILGASS" in home.text
+    assert "EDILGASS" in home.content.decode("utf-8")
+
+    admin_login = api_client.get("/admin/login/")
+    assert admin_login.status_code == 200
 
 
-def test_login_register_and_duplicate_email(client):
-    # Bad password
-    bad = client.post("/api/auth/login", json={"email": "admin@edilgass.com", "password": "wrong"})
+@pytest.mark.django_db
+def test_login_register_profile_password_and_duplicate_email(api_client):
+    bad = api_client.post("/api/auth/login", {"email": "admin@edilgass.com", "password": "wrong"}, format="json")
     assert bad.status_code == 401
 
-    # Valid admin & seller logins
-    admin_data = _login(client, "admin@edilgass.com", "Admin123!")
+    admin_data = _login(api_client, "admin@edilgass.com", "Admin123!")
     assert admin_data["user"]["role"] == "admin"
     assert "access_token" in admin_data
+    assert "refresh_token" in admin_data
 
-    seller_data = _login(client, "vendedor@edilgass.com", "Ventas123!")
+    seller_data = _login(api_client, "vendedor@edilgass.com", "Ventas123!")
     assert seller_data["user"]["role"] == "vendedor"
 
-    # Register new user
-    reg = client.post(
+    # Register
+    reg = api_client.post(
         "/api/auth/register",
-        json={
+        {
             "full_name": "Mariana Duarte",
             "email": "mariana@edilgass.com",
             "password": "Password123!",
             "phone": "+57 300 111 2233",
         },
+        format="json",
     )
     assert reg.status_code == 201
-    assert reg.json()["user"]["role"] == "vendedor"
+    assert reg.data["user"]["role"] == "vendedor"
+    reg_headers = _auth_header(reg.data["access_token"])
+
+    # Profile update & password change
+    prof = api_client.put(
+        "/api/auth/profile",
+        {"full_name": "Mariana Duarte G.", "phone": "+57 300 222 3344"},
+        format="json",
+        **reg_headers,
+    )
+    assert prof.status_code == 200
+    assert prof.data["user"]["full_name"] == "Mariana Duarte G."
+
+    pwd = api_client.post(
+        "/api/auth/change-password",
+        {"current_password": "Password123!", "new_password": "NewPassword456!"},
+        format="json",
+        **reg_headers,
+    )
+    assert pwd.status_code == 200
+    _login(api_client, "mariana@edilgass.com", "NewPassword456!")
 
     # Duplicate email blocked
-    dup = client.post(
+    dup = api_client.post(
         "/api/auth/register",
-        json={
+        {
             "full_name": "Otra Persona",
             "email": "mariana@edilgass.com",
             "password": "Password123!",
         },
+        format="json",
     )
     assert dup.status_code == 409
 
 
-def test_role_permissions_admin_vs_seller(client):
-    seller = _login(client, "vendedor@edilgass.com", "Ventas123!")
-    admin = _login(client, "admin@edilgass.com", "Admin123!")
+@pytest.mark.django_db
+def test_role_permissions_admin_vs_seller(api_client):
+    seller = _login(api_client, "vendedor@edilgass.com", "Ventas123!")
+    admin = _login(api_client, "admin@edilgass.com", "Admin123!")
 
-    # Seller cannot create staff users or products
-    res_user = client.post(
+    res_user = api_client.post(
         "/api/users",
-        headers=_auth_header(seller["access_token"]),
-        json={
+        {
             "full_name": "Usuario Bloqueado",
             "email": "bloqueado@edilgass.com",
             "password": "Password123!",
             "role": "vendedor",
         },
+        format="json",
+        **_auth_header(seller["access_token"]),
     )
     assert res_user.status_code == 403
 
-    res_prod = client.post(
+    res_prod = api_client.post(
         "/api/products",
-        headers=_auth_header(seller["access_token"]),
-        json={
+        {
             "sku": "EDG-TEST-01",
             "name": "Producto Restringido",
             "category": "Accesorios",
@@ -100,26 +124,27 @@ def test_role_permissions_admin_vs_seller(client):
             "stock": 10,
             "min_stock": 2,
         },
+        format="json",
+        **_auth_header(seller["access_token"]),
     )
     assert res_prod.status_code == 403
 
-    # Admin can create staff user & product
-    ok_user = client.post(
+    ok_user = api_client.post(
         "/api/users",
-        headers=_auth_header(admin["access_token"]),
-        json={
+        {
             "full_name": "Nuevo Vendedor",
             "email": "nuevo.vendedor@edilgass.com",
             "password": "Password123!",
             "role": "vendedor",
         },
+        format="json",
+        **_auth_header(admin["access_token"]),
     )
     assert ok_user.status_code == 201
 
-    ok_prod = client.post(
+    ok_prod = api_client.post(
         "/api/products",
-        headers=_auth_header(admin["access_token"]),
-        json={
+        {
             "sku": "EDG-TEST-01",
             "name": "Válvula de Seguridad Pro",
             "category": "Accesorios",
@@ -127,17 +152,21 @@ def test_role_permissions_admin_vs_seller(client):
             "stock": 12,
             "min_stock": 3,
         },
+        format="json",
+        **_auth_header(admin["access_token"]),
     )
     assert ok_prod.status_code == 201
-    assert ok_prod.json()["product"]["sku"] == "EDG-TEST-01"
+    assert ok_prod.data["product"]["sku"] == "EDG-TEST-01"
 
 
-def test_dashboard_summary_ranges(client):
-    token = _login(client, "admin@edilgass.com", "Admin123!")["access_token"]
+@pytest.mark.django_db
+def test_dashboard_summary_ranges(api_client):
+    token = _login(api_client, "admin@edilgass.com", "Admin123!")["access_token"]
+    headers = _auth_header(token)
     for rng in ("7d", "30d", "90d", "12m"):
-        res = client.get(f"/api/dashboard/summary?range={rng}", headers=_auth_header(token))
+        res = api_client.get(f"/api/dashboard/summary?range={rng}", **headers)
         assert res.status_code == 200
-        body = res.json()
+        body = res.data
         assert body["range"] == rng
         assert "total_revenue" in body["kpis"]
         assert "new_customers" in body["kpis"]
@@ -146,90 +175,86 @@ def test_dashboard_summary_ranges(client):
         assert len(body["recent_customers"]) > 0
 
 
-def test_sales_lifecycle_and_stock_restoration(client):
-    token = _login(client, "admin@edilgass.com", "Admin123!")["access_token"]
+@pytest.mark.django_db
+def test_sales_lifecycle_and_stock_restoration(api_client):
+    token = _login(api_client, "admin@edilgass.com", "Admin123!")["access_token"]
     headers = _auth_header(token)
 
-    # List sales with filter
-    sales_list = client.get("/api/sales?status=Completada", headers=headers)
+    sales_list = api_client.get("/api/sales?status=Completada", **headers)
     assert sales_list.status_code == 200
-    assert sales_list.json()["total"] > 0
+    assert sales_list.data["total"] > 0
 
-    # Check initial stock of product 2 (Cilindro GLP 20 lb, stock=64)
-    prods = client.get("/api/products", headers=headers).json()["items"]
+    prods = api_client.get("/api/products", **headers).data["items"]
     target_prod = next(p for p in prods if p["sku"] == "EDG-CIL-20")
     initial_stock = target_prod["stock"]
 
-    customers = client.get("/api/customers", headers=headers).json()["items"]
+    customers = api_client.get("/api/customers", **headers).data["items"]
     customer_id = customers[0]["id"]
 
-    # Create sale of 3 units with 19% tax
-    create_res = client.post(
+    create_res = api_client.post(
         "/api/sales",
-        headers=headers,
-        json={
+        {
             "customer_id": customer_id,
             "payment_method": "Transferencia",
             "status": "Completada",
             "tax_rate": 0.19,
             "items": [{"product_id": target_prod["id"], "quantity": 3}],
         },
+        format="json",
+        **headers,
     )
-    assert create_res.status_code == 201, create_res.text
-    created = create_res.json()
+    assert create_res.status_code == 201, create_res.data
+    created = create_res.data
     expected_subtotal = round(target_prod["unit_price"] * 3, 2)
     expected_tax = round(expected_subtotal * 0.19, 2)
     assert created["subtotal"] == expected_subtotal
     assert created["total"] == round(expected_subtotal + expected_tax, 2)
 
-    # Verify stock decreased by 3
-    prods_after = client.get("/api/products", headers=headers).json()["items"]
+    prods_after = api_client.get("/api/products", **headers).data["items"]
     prod_after = next(p for p in prods_after if p["id"] == target_prod["id"])
     assert prod_after["stock"] == initial_stock - 3
 
-    # Fetch detail endpoint
-    detail = client.get(f"/api/sales/{created['id']}", headers=headers)
+    detail = api_client.get(f"/api/sales/{created['id']}", **headers)
     assert detail.status_code == 200
-    assert len(detail.json()["items"]) == 1
+    assert len(detail.data["items"]) == 1
 
-    # Cancel sale -> stock must restore exactly
-    cancel = client.patch(
+    cancel = api_client.patch(
         f"/api/sales/{created['id']}/status",
-        headers=headers,
-        json={"status": "Cancelada"},
+        {"status": "Cancelada"},
+        format="json",
+        **headers,
     )
     assert cancel.status_code == 200
-    assert cancel.json()["status"] == "Cancelada"
+    assert cancel.data["status"] == "Cancelada"
 
-    prods_restored = client.get("/api/products", headers=headers).json()["items"]
+    prods_restored = api_client.get("/api/products", **headers).data["items"]
     prod_restored = next(p for p in prods_restored if p["id"] == target_prod["id"])
     assert prod_restored["stock"] == initial_stock
 
-    # Reactivate to En Ruta -> deducts stock again, then delete -> restores stock
-    reactivate = client.patch(
+    reactivate = api_client.patch(
         f"/api/sales/{created['id']}/status",
-        headers=headers,
-        json={"status": "En Ruta"},
+        {"status": "En Ruta"},
+        format="json",
+        **headers,
     )
     assert reactivate.status_code == 200
 
-    delete_res = client.delete(f"/api/sales/{created['id']}", headers=headers)
+    delete_res = api_client.delete(f"/api/sales/{created['id']}", **headers)
     assert delete_res.status_code == 200
 
-    prods_final = client.get("/api/products", headers=headers).json()["items"]
+    prods_final = api_client.get("/api/products", **headers).data["items"]
     prod_final = next(p for p in prods_final if p["id"] == target_prod["id"])
     assert prod_final["stock"] == initial_stock
 
 
-def test_customers_and_inventory_adjustments(client):
-    token = _login(client, "admin@edilgass.com", "Admin123!")["access_token"]
+@pytest.mark.django_db
+def test_customers_and_inventory_adjustments(api_client):
+    token = _login(api_client, "admin@edilgass.com", "Admin123!")["access_token"]
     headers = _auth_header(token)
 
-    # Create new customer
-    cust_res = client.post(
+    cust_res = api_client.post(
         "/api/customers",
-        headers=headers,
-        json={
+        {
             "full_name": "Café Nuevo Horizonte",
             "email": "contacto@nuevohorizonte.co",
             "phone": "+57 310 555 8899",
@@ -238,68 +263,67 @@ def test_customers_and_inventory_adjustments(client):
             "customer_type": "Comercial",
             "status": "Activo",
         },
+        format="json",
+        **headers,
     )
     assert cust_res.status_code == 201
-    cust_id = cust_res.json()["customer"]["id"]
+    cust_id = cust_res.data["customer"]["id"]
 
-    # Filter only_new_days=7 should include the new customer
-    new_custs = client.get("/api/customers?only_new_days=7", headers=headers).json()["items"]
+    new_custs = api_client.get("/api/customers?only_new_days=7", **headers).data["items"]
     assert any(c["id"] == cust_id for c in new_custs)
 
-    # Update customer
-    upd = client.put(
+    upd = api_client.put(
         f"/api/customers/{cust_id}",
-        headers=headers,
-        json={"zone": "Centro", "status": "Activo"},
+        {"zone": "Centro", "status": "Activo"},
+        format="json",
+        **headers,
     )
     assert upd.status_code == 200
-    assert upd.json()["customer"]["zone"] == "Centro"
+    assert upd.data["customer"]["zone"] == "Centro"
 
-    # Adjust product stock & prevent negative stock
-    prods = client.get("/api/products", headers=headers).json()["items"]
+    prods = api_client.get("/api/products", **headers).data["items"]
     p = next(x for x in prods if x["sku"] == "EDG-ACC-REG")
-    adj_ok = client.patch(f"/api/products/{p['id']}/stock", headers=headers, json={"delta": 5})
+    adj_ok = api_client.patch(f"/api/products/{p['id']}/stock", {"delta": 5}, format="json", **headers)
     assert adj_ok.status_code == 200
-    assert adj_ok.json()["product"]["stock"] == p["stock"] + 5
+    assert adj_ok.data["product"]["stock"] == p["stock"] + 5
 
-    adj_bad = client.patch(f"/api/products/{p['id']}/stock", headers=headers, json={"delta": -9999})
+    adj_bad = api_client.patch(f"/api/products/{p['id']}/stock", {"delta": -9999}, format="json", **headers)
     assert adj_bad.status_code == 400
 
 
-def test_reports_overview_and_csv_exports(client):
-    token = _login(client, "admin@edilgass.com", "Admin123!")["access_token"]
+@pytest.mark.django_db
+def test_reports_overview_and_csv_exports(api_client):
+    token = _login(api_client, "admin@edilgass.com", "Admin123!")["access_token"]
     headers = _auth_header(token)
 
-    overview = client.get("/api/reports/overview?range=30d", headers=headers)
+    overview = api_client.get("/api/reports/overview?range=30d", **headers)
     assert overview.status_code == 200
-    assert len(overview.json()["seller_leaderboard"]) >= 3
+    assert len(overview.data["seller_leaderboard"]) >= 3
 
     for endpoint, expected_header in (
         ("/api/reports/export/sales.csv", "Factura"),
         ("/api/reports/export/customers.csv", "Nombre"),
         ("/api/reports/export/inventory.csv", "SKU"),
     ):
-        res = client.get(endpoint, headers=headers)
+        res = api_client.get(endpoint, **headers)
         assert res.status_code == 200
-        assert "text/csv" in res.headers["content-type"]
-        assert expected_header in res.text
+        assert "text/csv" in res["Content-Type"]
+        assert expected_header in res.content.decode("utf-8")
 
 
-def test_accessibility_preferences_and_reset(client):
-    token = _login(client, "admin@edilgass.com", "Admin123!")["access_token"]
+@pytest.mark.django_db
+def test_accessibility_preferences_and_reset(api_client):
+    token = _login(api_client, "admin@edilgass.com", "Admin123!")["access_token"]
     headers = _auth_header(token)
 
-    # Default preferences
-    get_res = client.get("/api/accessibility/preferences", headers=headers)
+    get_res = api_client.get("/api/accessibility/preferences", **headers)
     assert get_res.status_code == 200
-    assert get_res.json()["preferences"]["font_scale"] == 100
-    assert get_res.json()["preferences"]["high_contrast"] is False
+    assert get_res.data["preferences"]["font_scale"] == 100
+    assert get_res.data["preferences"]["high_contrast"] is False
 
-    # Update & persist preferences
-    put_res = client.put(
+    put_res = api_client.put(
         "/api/accessibility/preferences",
-        headers=headers,
-        json={
+        {
             "font_scale": 130,
             "high_contrast": True,
             "dyslexia_font": True,
@@ -310,43 +334,42 @@ def test_accessibility_preferences_and_reset(client):
             "screen_reader_announcements": True,
             "voice_reading": True,
         },
+        format="json",
+        **headers,
     )
     assert put_res.status_code == 200
-    prefs = put_res.json()["preferences"]
+    prefs = put_res.data["preferences"]
     assert prefs["font_scale"] == 130
     assert prefs["high_contrast"] is True
     assert prefs["color_blind_mode"] == "deuteranopia"
     assert prefs["line_spacing"] == "wide"
 
-    # Verify persisted on subsequent GET
-    get_again = client.get("/api/accessibility/preferences", headers=headers)
+    get_again = api_client.get("/api/accessibility/preferences", **headers)
     assert get_again.status_code == 200
-    assert get_again.json()["preferences"]["font_scale"] == 130
-    assert get_again.json()["preferences"]["voice_reading"] is True
+    assert get_again.data["preferences"]["font_scale"] == 130
+    assert get_again.data["preferences"]["voice_reading"] is True
 
-    # Reset preferences
-    reset_res = client.post("/api/accessibility/preferences/reset", headers=headers)
+    reset_res = api_client.post("/api/accessibility/preferences/reset", {}, format="json", **headers)
     assert reset_res.status_code == 200
-    assert reset_res.json()["preferences"]["font_scale"] == 100
-    assert reset_res.json()["preferences"]["high_contrast"] is False
-    assert reset_res.json()["preferences"]["color_blind_mode"] == "none"
+    assert reset_res.data["preferences"]["font_scale"] == 100
+    assert reset_res.data["preferences"]["high_contrast"] is False
+    assert reset_res.data["preferences"]["color_blind_mode"] == "none"
 
 
-def test_inclusion_summary_priority_customers_and_sales_detail(client):
-    token = _login(client, "admin@edilgass.com", "Admin123!")["access_token"]
+@pytest.mark.django_db
+def test_inclusion_summary_priority_customers_and_seed_idempotence(api_client):
+    token = _login(api_client, "admin@edilgass.com", "Admin123!")["access_token"]
     headers = _auth_header(token)
 
-    summary = client.get("/api/accessibility/inclusion/summary", headers=headers)
+    summary = api_client.get("/api/accessibility/inclusion/summary", **headers)
     assert summary.status_code == 200
-    body = summary.json()
+    body = summary.data
     assert body["kpis"]["priority_customers"] >= 6
     assert len(body["wcag_checklist"]) >= 8
 
-    # Create priority customer with accessibility needs
-    cust_res = client.post(
+    cust_res = api_client.post(
         "/api/customers",
-        headers=headers,
-        json={
+        {
             "full_name": "Don Ernesto Gómez",
             "email": "ernesto.gomez@example.com",
             "phone": "+57 310 999 0011",
@@ -358,79 +381,36 @@ def test_inclusion_summary_priority_customers_and_sales_detail(client):
             "preferred_contact": "WhatsApp / Texto",
             "priority_delivery": True,
         },
+        format="json",
+        **headers,
     )
     assert cust_res.status_code == 201
-    cust = cust_res.json()["customer"]
+    cust = cust_res.data["customer"]
     assert cust["priority_delivery"] is True
     assert cust["accessibility_needs"] == "Movilidad reducida"
 
-    # Filter priority_only=true
-    prio_list = client.get("/api/customers?priority_only=true", headers=headers).json()["items"]
+    prio_list = api_client.get("/api/customers?priority_only=true", **headers).data["items"]
     assert any(c["id"] == cust["id"] for c in prio_list)
 
-    # Create a sale for this priority customer & inspect sale detail
-    prod_id = client.get("/api/products", headers=headers).json()["items"][0]["id"]
-    sale_res = client.post(
+    prod_id = api_client.get("/api/products", **headers).data["items"][0]["id"]
+    sale_res = api_client.post(
         "/api/sales",
-        headers=headers,
-        json={
+        {
             "customer_id": cust["id"],
             "payment_method": "Efectivo",
             "status": "En Ruta",
             "items": [{"product_id": prod_id, "quantity": 1}],
         },
+        format="json",
+        **headers,
     )
     assert sale_res.status_code == 201
-    sale_detail = client.get(f"/api/sales/{sale_res.json()['id']}", headers=headers).json()
+    sale_detail = api_client.get(f"/api/sales/{sale_res.data['id']}", **headers).data
     assert sale_detail["customer"]["priority_delivery"] is True
     assert sale_detail["customer"]["accessibility_needs"] == "Movilidad reducida"
     assert sale_detail["customer"]["preferred_contact"] == "WhatsApp / Texto"
 
-
-def test_idempotent_db_migration_on_legacy_customers_table(tmp_path, monkeypatch):
-    import sqlite3
-
-    legacy_db = tmp_path / "legacy_edilgass.db"
-    conn = sqlite3.connect(str(legacy_db))
-    conn.executescript(
-        """
-        CREATE TABLE users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            full_name TEXT NOT NULL,
-            email TEXT NOT NULL UNIQUE,
-            password_hash TEXT NOT NULL,
-            role TEXT NOT NULL,
-            phone TEXT DEFAULT '',
-            is_active INTEGER NOT NULL DEFAULT 1,
-            last_login TEXT,
-            created_at TEXT NOT NULL
-        );
-        CREATE TABLE customers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            full_name TEXT NOT NULL,
-            email TEXT NOT NULL UNIQUE,
-            phone TEXT NOT NULL,
-            address TEXT NOT NULL,
-            zone TEXT NOT NULL,
-            customer_type TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'Activo',
-            created_at TEXT NOT NULL
-        );
-        """
-    )
-    conn.commit()
-    conn.close()
-
-    monkeypatch.setenv("EDILGASS_DB_PATH", str(legacy_db))
-    init_db()
-
-    verify_conn = sqlite3.connect(str(legacy_db))
-    cols = {row[1] for row in verify_conn.execute("PRAGMA table_info(customers)").fetchall()}
-    tables = {
-        row[0]
-        for row in verify_conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
-    }
-    verify_conn.close()
-
-    assert {"accessibility_needs", "preferred_contact", "priority_delivery"}.issubset(cols)
-    assert "user_accessibility_prefs" in tables
+    # Seed idempotence check
+    count_before = User.objects.count()
+    assert seed_database() is False
+    assert User.objects.count() == count_before

@@ -1,71 +1,89 @@
-# DASHBOARD_EDILGASS
+# DASHBOARD_EDILGASS (Django + DRF Modular)
 
-Sistema integral de gestión comercial, ventas, clientes nuevos, inventario GLP y reportes para **EDILGASS**, construido con **FastAPI + SQLite** en el backend y una interfaz web SaaS moderna con tema oscuro/claro en **HTML / CSS / JavaScript (ES Modules)**.
+Sistema integral de gestión comercial, ventas, clientes nuevos, inventario GLP, reportes y accesibilidad para **EDILGASS**, construido con **Django 5.2 + Django REST Framework + SimpleJWT** bajo una arquitectura modular escalable, y una interfaz web SaaS moderna oscuro/claro en **HTML / CSS / JavaScript (ES Modules)**.
+
+## Arquitectura Modular
+
+```text
+dashboard_edil/
+├── manage.py                    # CLI estándar de Django
+├── main.py                      # Lanzador rápido (migrate + seed_edilgass + runserver)
+├── config/                      # Configuración global (settings, urls, wsgi, asgi)
+├── apps/
+│   ├── core/                    # Base compartida: TimeStampedModel, permisos, ActivityLog, seed_edilgass, api_urls
+│   ├── accounts/                # Usuario personalizado (email + rol), JWT auth y gestión de staff
+│   ├── customers/               # Clientes, usuarios nuevos y atención prioritaria/inclusión
+│   ├── inventory/               # Catálogo GLP, stock mínimo y ajustes de inventario
+│   ├── sales/                   # Ventas, ítems y capa services.py transaccional (@transaction.atomic)
+│   ├── reports/                 # Dashboard KPIs/series, analítica y exportación CSV UTF-8 BOM
+│   └── accessibility/           # Preferencias WCAG 2.1 por usuario y resumen de inclusión
+├── static/                      # Frontend SaaS offline-ready (ES Modules + Canvas/SVG)
+└── tests/                       # Suite automatizada pytest-django + DRF APIClient
+```
 
 ## Funcionalidades principales
 
-- **Autenticación y Roles (`JWT` + `bcrypt`)**:
-  - Inicio de sesión, registro de vendedores, cierre de sesión, edición de perfil y cambio de contraseña.
-  - Control de acceso por roles (`admin` y `vendedor`).
-- **Dashboard Principal**:
-  - Selector de rango temporal (`7 días`, `30 días`, `90 días`, `12 meses`) con comparativa porcentual contra el período anterior.
-  - KPIs de Ingresos Totales, Ventas Realizadas, Usuarios/Clientes Nuevos y Ticket Promedio.
-  - Gráfica interactiva de evolución de ventas, distribución de métodos de pago, top productos, últimas ventas, clientes nuevos recientes y alertas de stock bajo.
-- **Módulo y Detalle de Ventas**:
-  - Listado paginado con filtros por búsqueda, estado (`Completada`, `En Ruta`, `Pendiente`, `Cancelada`), método de pago y rango de fechas.
-  - Registro de nuevas ventas con múltiples líneas de producto, cálculo automático de subtotal/IVA/total y descuento automático de inventario.
-  - Drawer lateral de **Detalle de Venta** con cambio de estado en vivo (restauración automática de stock si se cancela) e impresión de comprobante.
-- **Clientes, Usuarios Nuevos y Equipo**:
-  - Seguimiento de altas recientes (`últimos 7 días` / `30 días`), segmentación (`Residencial`, `Comercial`, `Industrial`), creación/edición y total de compras.
-  - Gestión de usuarios del equipo (`admin` / `vendedor`) con activación y cambio de rol para administradores.
-- **Inventario GLP**:
-  - Catálogo de cilindros, recargas, accesorios y servicios con alertas visuales de stock mínimo, ajuste rápido de stock y creación/edición para administradores.
-- **Reportes y Exportación CSV**:
-  - Ranking de vendedores, ventas por zona e ingresos por categoría, más descarga directa en CSV (`edilgass_ventas.csv`, `edilgass_clientes.csv`, `edilgass_inventario.csv`) e impresión.
-- **Accesibilidad e Inclusión (WCAG 2.1)**:
-  - Panel rápido accesible desde Login y Topbar (`Alt + A`) y vista dedicada **Accesibilidad e Inclusión**.
-  - Escalado tipográfico (`90%–140%`), **Alto Contraste (WCAG AAA)**, tipografía de lectura fácil / dislexia, espaciado de líneas, reducción de animaciones, filtros para daltonismo (Protanopía, Deuteranopía, Tritanopía, Escala de grises), foco visible reforzado, skip-link, anuncios `aria-live` y lectura en voz alta (`SpeechSynthesis`).
-  - Programa de **Atención Prioritaria e Inclusiva** para clientes (necesidades de apoyo, canal preferido y entrega prioritaria reflejada en el detalle de ventas).
-  - Atajos de teclado: `Alt + A` (accesibilidad rápida), `Alt + 1..6` (navegación entre vistas), `Esc` (cerrar modales/drawers).
+- **Autenticación JWT y Roles (`admin` / `vendedor`)**: Login, registro, perfil, cambio de contraseña y Django Admin nativo (`/admin/`).
+- **Dashboard Principal**: Selector de rango (`7d`, `30d`, `90d`, `12m`), KPIs comparativos, gráfica de evolución de ventas, métodos de pago, top productos, clientes nuevos recientes y alertas de stock bajo.
+- **Ventas y Detalle de Facturas**: Filtros avanzados, paginación, creación multi-producto con descuento automático de stock, drawer de detalle con cambio de estado (restaurando stock al cancelar) e impresión de comprobante.
+- **Clientes, Usuarios Nuevos y Equipo**: Segmentación (`Residencial`, `Comercial`, `Industrial`), filtro por altas recientes (`7d` / `30d`), entrega prioritaria e historial de compras.
+- **Inventario GLP y Reportes CSV**: Ajuste rápido de stock, ranking de vendedores, ventas por zona y descarga CSV (`sales.csv`, `customers.csv`, `inventory.csv`).
+- **Accesibilidad e Inclusión (WCAG 2.1)**: Escalado `90%–140%`, Alto Contraste AAA, tipografía lectura fácil/dislexia, espaciado de líneas, filtros de daltonismo, reducción de movimiento, foco visible, `skip-link`, `aria-live`, lectura por voz y atajos (`Alt + A`, `Alt + 1..6`, `Esc`).
 
 ## Instalación y ejecución
 
-1. Activar el entorno virtual e instalar dependencias (si aún no está creado):
+1. Instalar dependencias (si aún no está creado el entorno `.venv`):
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 ```
 
-2. Iniciar el servidor:
+2. Ejecutar el proyecto (opción rápida — aplica migraciones, carga datos demo si la BD está vacía e inicia el servidor):
 
 ```powershell
 .venv\Scripts\python main.py
 ```
 
+O usando los comandos estándar de Django:
+
+```powershell
+.venv\Scripts\python manage.py migrate
+.venv\Scripts\python manage.py seed_edilgass
+.venv\Scripts\python manage.py runserver 127.0.0.1:8000
+```
+
 3. Abrir en el navegador:
-   - Aplicación web: `http://127.0.0.1:8000/`
-   - Documentación Swagger API: `http://127.0.0.1:8000/docs`
+   - **Dashboard EDILGASS:** `http://127.0.0.1:8000/`
+   - **Panel Django Admin:** `http://127.0.0.1:8000/admin/`
 
 ## Credenciales demo precargadas
 
 | Rol | Correo | Contraseña |
 |---|---|---|
-| Administrador | `admin@edilgass.com` | `Admin123!` |
+| Administrador (Superuser) | `admin@edilgass.com` | `Admin123!` |
 | Vendedor | `vendedor@edilgass.com` | `Ventas123!` |
 | Vendedor / Soporte | `soporte@edilgass.com` | `Ventas123!` |
 
-## Endpoints principales de la API
+## Cómo escalar y agregar un nuevo módulo en 3 pasos
 
-- `GET /api/health` — Estado del servicio
-- `POST /api/auth/login`, `POST /api/auth/register`, `GET /api/auth/me`, `PUT /api/auth/profile`, `POST /api/auth/change-password`
-- `GET /api/dashboard/summary?range=30d`
-- `GET /api/sales`, `GET /api/sales/{id}`, `POST /api/sales`, `PATCH /api/sales/{id}/status`, `DELETE /api/sales/{id}`
-- `GET /api/customers`, `POST /api/customers`, `PUT /api/customers/{id}`, `DELETE /api/customers/{id}`
-- `GET /api/users`, `POST /api/users`, `PATCH /api/users/{id}`
-- `GET /api/products`, `POST /api/products`, `PUT /api/products/{id}`, `PATCH /api/products/{id}/stock`, `DELETE /api/products/{id}`
-- `GET /api/reports/overview`, `GET /api/reports/export/sales.csv`, `GET /api/reports/export/customers.csv`, `GET /api/reports/export/inventory.csv`
-- `GET /api/accessibility/preferences`, `PUT /api/accessibility/preferences`, `POST /api/accessibility/preferences/reset`, `GET /api/accessibility/inclusion/summary`
+Por ejemplo, para agregar un módulo de **Rutas y Repartidores** (`apps/deliveries`):
+
+1. **Crear la app en `apps/deliveries/`**: define tus modelos heredando de `TimeStampedModel` (`apps/core/models.py`), `serializers.py`, `services.py` (con `@transaction.atomic`), `views.py`, `urls.py` y `admin.py`.
+2. **Registrarla**: añade `"apps.deliveries"` en `INSTALLED_APPS` dentro de [config/settings.py](config/settings.py) y monta su router en [apps/core/api_urls.py](apps/core/api_urls.py):
+   ```python
+   path("deliveries/", include("apps.deliveries.urls")),
+   ```
+3. **Migrar y probar**:
+   ```powershell
+   .venv\Scripts\python manage.py makemigrations deliveries
+   .venv\Scripts\python manage.py migrate
+   .venv\Scripts\pytest -v
+   ```
+
+## Pasar de SQLite a PostgreSQL
+
+Copia `.env.example` a `.env`, ajusta `DATABASE_ENGINE=postgres` con tus credenciales (`DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`), instala `psycopg[binary]` y ejecuta `.venv\Scripts\python manage.py migrate`.
 
 ## Pruebas automatizadas
 

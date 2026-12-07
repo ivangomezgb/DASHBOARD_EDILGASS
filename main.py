@@ -1,53 +1,22 @@
-from contextlib import asynccontextmanager
+import os
+import sys
 
-import uvicorn
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
-
-from backend.config import STATIC_DIR
-from backend.database import init_db
-from backend.routers import accessibility, auth, dashboard, products, reports, sales, users
+import django
+from django.core.management import call_command
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    """Initialize SQLite schema and seed data on startup."""
-    init_db()
-    yield
+def main():
+    """Run migrations, seed initial EDILGASS data if empty, and start Django server."""
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+    django.setup()
 
+    call_command("migrate", interactive=False, verbosity=1)
+    call_command("seed_edilgass", verbosity=1)
 
-app = FastAPI(
-    title="EDILGASS Dashboard API",
-    description="Sistema de gestión comercial, ventas, clientes e inventario para EDILGASS.",
-    version="1.0.0",
-    lifespan=lifespan,
-)
-
-app.include_router(auth.router)
-app.include_router(dashboard.router)
-app.include_router(sales.router)
-app.include_router(users.router)
-app.include_router(products.router)
-app.include_router(reports.router)
-app.include_router(accessibility.router)
-
-
-@app.get("/api/health")
-def health_check():
-    """Health check endpoint."""
-    return {"status": "ok", "app": "EDILGASS"}
-
-
-STATIC_DIR.mkdir(parents=True, exist_ok=True)
-app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
-
-@app.get("/")
-def serve_frontend():
-    """Serve the EDILGASS single-page application."""
-    return FileResponse(str(STATIC_DIR / "index.html"))
+    host = os.getenv("EDILGASS_HOST", "127.0.0.1")
+    port = os.getenv("EDILGASS_PORT", "8000")
+    call_command("runserver", f"{host}:{port}", use_reloader=False)
 
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=False)
+    sys.exit(main())
