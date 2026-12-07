@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EDILGASS | Panel de Gestión Comercial</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <a href="#view-container" class="skip-link">Saltar al contenido principal</a>
+  <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <svg class="sr-only" aria-hidden="true">
+    <defs>
+      <filter id="cb-protanopia">
+        <feColorMatrix type="matrix" values="0.567, 0.433, 0,     0, 0  0.558, 0.442, 0,     0, 0  0,     0.242, 0.758, 0, 0  0,     0,     0,     1, 0" />
+      </filter>
+      <filter id="cb-deuteranopia">
+        <feColorMatrix type="matrix" values="0.625, 0.375, 0,   0, 0  0.700, 0.300, 0,   0, 0  0,     0.300, 0.700, 0, 0  0,     0,     0,   1, 0" />
+      </filter>
+      <filter id="cb-tritanopia">
+        <feColorMatrix type="matrix" values="0.950, 0.050, 0,     0, 0  0,     0.433, 0.567, 0, 0  0,     0.475, 0.525, 0, 0  0,     0,     0,     1, 0" />
+      </filter>
+    </defs>
+  </svg>
+  <!-- ==================== AUTH VIEW ==================== -->
+  <section id="auth-screen" class="auth-screen">
+    <div class="auth-hero">
+      <div class="auth-hero-inner">
+        <div class="brand-lockup large">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none">
+              <defs>
+                <linearGradient id="flameGradHero" x1="6" y1="4" x2="30" y2="34" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#0ea5e9" />
+                  <stop offset="55%" stop-color="#38bdf8" />
+                  <stop offset="100%" stop-color="#f97316" />
+                </linearGradient>
+              </defs>
+              <rect width="36" height="36" rx="10" fill="url(#flameGradHero)" fill-opacity="0.18" />
+              <path d="M18 5C18 5 26 12.5 26 20C26 24.4183 22.4183 28 18 28C13.5817 28 10 24.4183 10 20C10 15.8 12.6 12.2 14.5 10C14.7 13 16.4 14.5 16.4 14.5C16.4 14.5 15.8 9.2 18 5Z" fill="url(#flameGradHero)" />
+              <path d="M18 17C19.8 19 21 20.6 21 22.5C21 24.1569 19.6569 25.5 18 25.5C16.3431 25.5 15 24.1569 15 22.5C15 20.8 16.2 19.1 18 17Z" fill="#fff7ed" fill-opacity="0.9" />
+            </svg>
+          </div>
+          <div>
+            <span class="brand-name">EDILGASS</span>
+            <span class="brand-tag">Energía &amp; Distribución GLP</span>
+          </div>
+        </div>
+
+        <h1 class="auth-hero-title">Control total de ventas, clientes nuevos e inventario en tiempo real.</h1>
+        <p class="auth-hero-sub">
+          Plataforma operativa diseñada para la gestión comercial de cilindros GLP, recargas a granel, rutas de entrega y seguimiento de clientes.
+        </p>
+
+        <div class="auth-features">
+          <div class="auth-feature-item">
+            <span class="feature-dot sky"></span>
+            <div>
+              <strong>Detalle de Ventas &amp; Comprobantes</strong>
+              <p>Control de estados (Completada, En Ruta, Pendiente), inventario automático e impresión.</p>
+            </div>
+          </div>
+          <div class="auth-feature-item">
+            <span class="feature-dot orange"></span>
+            <div>
+              <strong>Usuarios Nuevos &amp; Segmentación</strong>
+              <p>Seguimiento de altas recientes, historial de consumo por zona y equipo de ventas.</p>
+            </div>
+          </div>
+          <div class="auth-feature-item">
+            <span class="feature-dot green"></span>
+            <div>
+              <strong>Analítica &amp; Reportes CSV</strong>
+              <p>KPIs comparativos por período, alertas de stock mínimo y exportación inmediata.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-panel">
+      <div class="auth-card">
+        <div class="auth-card-top">
+          <div class="auth-tabs" role="tablist">
+            <button type="button" class="auth-tab active" data-auth-tab="login">Iniciar sesión</button>
+            <button type="button" class="auth-tab" data-auth-tab="register">Crear cuenta</button>
+          </div>
+          <button type="button" class="icon-btn" id="auth-a11y-btn" title="Accesibilidad (Alt+A)" aria-label="Opciones de accesibilidad">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="4.5" r="2" />
+              <path d="M5 8.5h14M12 8.5v5.5M12 14l-3.5 6M12 14l3.5 6" />
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" id="auth-theme-toggle" title="Cambiar tema" aria-label="Cambiar tema claro u oscuro">
+            <span class="theme-icon-slot"></span>
+          </button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" class="auth-form">
+          <div class="auth-heading">
+            <h2>Bienvenido de nuevo</h2>
+            <p>Ingresa con tu cuenta EDILGASS para acceder al dashboard.</p>
+          </div>
+
+          <div class="field">
+            <label for="login-email">Correo electrónico</label>
+            <input type="email" id="login-email" required placeholder="admin@edilgass.com" autocomplete="email" />
+          </div>
+          <div class="field">
+            <label for="login-password">Contraseña</label>
+            <input type="password" id="login-password" required placeholder="••••••••" autocomplete="current-password" />
+          </div>
+
+          <div id="login-error" class="form-error hidden"></div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="login-submit-btn">
+            Ingresar al sistema
+          </button>
+
+          <div class="demo-box">
+            <span class="demo-label">Acceso rápido demo:</span>
+            <div class="demo-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="demo-admin-btn">Admin (Carlos)</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="demo-seller-btn">Vendedor (Laura)</button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Register Form -->
+        <form id="register-form" class="auth-form hidden">
+          <div class="auth-heading">
+            <h2>Crear cuenta de vendedor</h2>
+            <p>Regístrate para gestionar ventas, clientes nuevos y pedidos.</p>
+          </div>
+
+          <div class="field">
+            <label for="reg-name">Nombre completo</label>
+            <input type="text" id="reg-name" required minlength="2" placeholder="Ej. Mariana Duarte" />
+          </div>
+          <div class="field">
+            <label for="reg-email">Correo electrónico</label>
+            <input type="email" id="reg-email" required placeholder="mariana@edilgass.com" />
+          </div>
+          <div class="field">
+            <label for="reg-phone">Teléfono (opcional)</label>
+            <input type="text" id="reg-phone" placeholder="+57 300 000 0000" />
+          </div>
+          <div class="field">
+            <label for="reg-password">Contraseña (mín. 6 caracteres)</label>
+            <input type="password" id="reg-password" required minlength="6" placeholder="••••••••" />
+          </div>
+
+          <div id="register-error" class="form-error hidden"></div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="register-submit-btn">
+            Registrarme y entrar
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== APP SHELL ==================== -->
+  <div id="app-shell" class="app-shell hidden">
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-lockup">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none">
+              <defs>
+                <linearGradient id="flameGradSide" x1="6" y1="4" x2="30" y2="34" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#0ea5e9" />
+                  <stop offset="100%" stop-color="#f97316" />
+                </linearGradient>
+              </defs>
+              <rect width="36" height="36" rx="10" fill="url(#flameGradSide)" fill-opacity="0.16" />
+              <path d="M18 5C18 5 26 12.5 26 20C26 24.4183 22.4183 28 18 28C13.5817 28 10 24.4183 10 20C10 15.8 12.6 12.2 14.5 10C14.7 13 16.4 14.5 16.4 14.5C16.4 14.5 15.8 9.2 18 5Z" fill="url(#flameGradSide)" />
+              <path d="M18 17C19.8 19 21 20.6 21 22.5C21 24.1569 19.6569 25.5 18 25.5C16.3431 25.5 15 24.1569 15 22.5C15 20.8 16.2 19.1 18 17Z" fill="#fff7ed" fill-opacity="0.9" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">EDILGASS</span>
+            <span class="brand-tag">Gestión GLP</span>
+          </div>
+        </div>
+        <button type="button" class="icon-btn sidebar-collapse-btn" id="sidebar-collapse-btn" title="Colapsar menú">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M15 18l-6-6 6-6" />
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Menú principal">
+        <button type="button" class="nav-item active" data-view="dashboard" data-tooltip="Dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="9" rx="1.5" />
+            <rect x="14" y="3" width="7" height="5" rx="1.5" />
+            <rect x="14" y="12" width="7" height="9" rx="1.5" />
+            <rect x="3" y="16" width="7" height="5" rx="1.5" />
+          </svg>
+          <span>Dashboard</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="sales" data-tooltip="Ventas y Detalle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+            <rect x="9" y="3" width="6" height="4" rx="1" />
+            <path d="M9 12h6M9 16h4" />
+          </svg>
+          <span>Ventas</span>
+          <span class="nav-badge hidden" id="nav-pending-badge">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="users" data-tooltip="Clientes y Usuarios">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span>Clientes y Usuarios</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="inventory" data-tooltip="Inventario GLP">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+            <line x1="12" y1="22.08" x2="12" y2="12" />
+          </svg>
+          <span>Inventario</span>
+          <span class="nav-badge warn hidden" id="nav-lowstock-badge">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="reports" data-tooltip="Reportes y CSV">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="20" x2="18" y2="10" />
+            <line x1="12" y1="20" x2="12" y2="4" />
+            <line x1="6" y1="20" x2="6" y2="14" />
+          </svg>
+          <span>Reportes</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="accessibility" data-tooltip="Accesibilidad e Inclusión">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="4.5" r="2" />
+            <path d="M5 8.5h14M12 8.5v5.5M12 14l-3.5 6M12 14l3.5 6" />
+          </svg>
+          <span>Accesibilidad e Inclusión</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-user-card" id="sidebar-user-card">
+          <div class="avatar" id="sidebar-avatar">CM</div>
+          <div class="sidebar-user-meta">
+            <strong id="sidebar-user-name">Carlos Mendoza</strong>
+            <span id="sidebar-user-role">Administrador</span>
+          </div>
+        </div>
+        <button type="button" class="nav-item logout-btn" id="logout-btn" data-tooltip="Cerrar sesión">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+          <span>Cerrar sesión</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn mobile-menu-btn" id="mobile-menu-btn" title="Abrir menú">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <div>
+            <h1 class="page-title" id="topbar-title">Dashboard General</h1>
+            <p class="page-subtitle" id="topbar-subtitle">Resumen operativo y financiero de EDILGASS</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="topbar-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input type="search" id="global-search-input" placeholder="Buscar factura o cliente (Enter)..." />
+          </div>
+
+          <button type="button" class="btn btn-primary" id="topbar-new-sale-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>Nueva Venta</span>
+          </button>
+
+          <div class="notif-wrapper">
+            <button type="button" class="icon-btn" id="notif-toggle-btn" title="Notificaciones">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              <span class="notif-dot hidden" id="notif-dot"></span>
+            </button>
+            <div class="dropdown-menu notif-panel hidden" id="notif-panel">
+              <div class="dropdown-header">
+                <strong>Centro de Alertas</strong>
+                <span class="muted" id="notif-count-label">0 alertas</span>
+              </div>
+              <div class="notif-list" id="notif-list"></div>
+            </div>
+          </div>
+
+          <button type="button" class="icon-btn" id="app-a11y-btn" title="Accesibilidad rápida (Alt+A)" aria-label="Opciones rápidas de accesibilidad">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="4.5" r="2" />
+              <path d="M5 8.5h14M12 8.5v5.5M12 14l-3.5 6M12 14l3.5 6" />
+            </svg>
+          </button>
+
+          <button type="button" class="icon-btn" id="app-theme-toggle" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema claro u oscuro">
+            <span class="theme-icon-slot"></span>
+          </button>
+
+          <button type="button" class="user-pill" id="profile-modal-btn" title="Mi perfil y contraseña">
+            <span class="avatar sm" id="topbar-avatar">CM</span>
+            <span class="user-pill-name" id="topbar-user-name">Carlos</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="view-container" class="view-container" role="main" tabindex="-1">
+        <!-- Dynamic views rendered by JS modules -->
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== GLOBAL MODAL ==================== -->
+  <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div id="modal-box" class="modal-box">
+      <div class="modal-header">
+        <h3 id="modal-title">Título</h3>
+        <button type="button" class="icon-btn" id="modal-close-btn" aria-label="Cerrar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ==================== SALE DETAIL DRAWER ==================== -->
+  <div id="drawer-overlay" class="drawer-overlay hidden">
+    <aside id="sale-drawer" class="drawer-panel" aria-label="Detalle de venta">
+      <div class="drawer-header">
+        <div>
+          <span class="drawer-kicker">Detalle de Venta</span>
+          <h3 id="drawer-invoice">EG-2026-0001</h3>
+        </div>
+        <button type="button" class="icon-btn" id="drawer-close-btn" aria-label="Cerrar detalle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div id="drawer-body" class="drawer-body"></div>
+    </aside>
+  </div>
+
+  <!-- ==================== CHART TOOLTIP & TOASTS ==================== -->
+  <div id="chart-tooltip" class="chart-tooltip hidden"></div>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
