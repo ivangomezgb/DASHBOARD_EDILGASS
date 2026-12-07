@@ -3,6 +3,9 @@ __pycache__/
 *.pyc
 *.pyo
 *.pyd
+db.sqlite3
 edilgass.db
+staticfiles/
+media/
 .pytest_cache/
 .env
