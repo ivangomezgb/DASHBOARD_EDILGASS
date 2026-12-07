@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+PyJWT
+bcrypt
+pydantic
+python-multipart
+httpx
+pytest
